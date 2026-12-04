@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>¡Lotería!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --rosa:#e4007c; --amarillo:#ffc300; --verde:#00a86b; --turquesa:#00b4d8;
+  --naranja:#ff6b00; --morado:#7b2cbf; --rojo:#e63946; --crema:#fff6e0;
+  --fondo:#1f0838; --panel:#2e0f52; --panel2:#3b1468; --texto:#fff; --suave:#cdb8ec;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Nunito',system-ui,sans-serif;color:var(--texto);min-height:100vh;
+  background:radial-gradient(circle at 20% 10%,#4a1580 0,transparent 45%),radial-gradient(circle at 85% 80%,#7a0d4f 0,transparent 45%),var(--fondo);
+  background-attachment:fixed;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.lil{font-family:'Lilita One',cursive;font-weight:400;letter-spacing:.5px}
+button{font-family:inherit;cursor:pointer;border:none}
+input,select{font-family:inherit}
+.hidden{display:none!important}
+
+/* Papel picado */
+.picado{height:46px;display:flex;overflow:hidden;position:relative;z-index:2}
+.picado span{flex:1 0 52px;height:42px;clip-path:polygon(0 0,100% 0,100% 70%,85% 100%,70% 72%,50% 100%,30% 72%,15% 100%,0 70%);
+  -webkit-mask:radial-gradient(circle at 50% 38%,transparent 5px,#000 6px);mask:radial-gradient(circle at 50% 38%,transparent 5px,#000 6px);
+  animation:ondea 3s ease-in-out infinite;transform-origin:top center}
+.picado span:nth-child(6n+1){background:var(--rosa)} .picado span:nth-child(6n+2){background:var(--amarillo)}
+.picado span:nth-child(6n+3){background:var(--verde)} .picado span:nth-child(6n+4){background:var(--turquesa)}
+.picado span:nth-child(6n+5){background:var(--naranja)} .picado span:nth-child(6n){background:var(--morado)}
+.picado span:nth-child(odd){animation-delay:-1.5s}
+.picado::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:#fff8}
+@keyframes ondea{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+
+/* ---------- Inicio ---------- */
+#inicio{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+.logo{text-align:center;margin:18px 0 26px}
+.logo h1{font-size:clamp(52px,11vw,96px);line-height:1;color:var(--amarillo);
+  text-shadow:4px 4px 0 var(--rosa),8px 8px 0 #0006;transform:rotate(-3deg);display:inline-block;animation:late 2.4s ease-in-out infinite}
+.logo p{color:var(--suave);font-weight:800;margin-top:12px;font-size:17px}
+@keyframes late{0%,100%{transform:rotate(-3deg) scale(1)}50%{transform:rotate(-1deg) scale(1.04)}}
+.muestras{display:flex;justify-content:center;gap:10px;margin:0 0 26px;flex-wrap:wrap}
+.muestras .carta{width:78px;animation:flota 3s ease-in-out infinite}
+.muestras .carta:nth-child(2){animation-delay:-.6s}.muestras .carta:nth-child(3){animation-delay:-1.2s}
+.muestras .carta:nth-child(4){animation-delay:-1.8s}.muestras .carta:nth-child(5){animation-delay:-2.4s}
+@keyframes flota{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:720px){.dos{grid-template-columns:1fr}}
+.caja{background:var(--panel);border-radius:22px;padding:22px;border:3px solid #ffffff14;box-shadow:0 10px 30px #0005}
+.caja h2{font-size:28px;margin-bottom:14px}
+.caja.c1 h2{color:var(--amarillo)} .caja.c2 h2{color:var(--turquesa)}
+label{display:block;font-weight:800;font-size:14px;color:var(--suave);margin:10px 0 5px}
+.inp{width:100%;padding:13px 14px;border-radius:12px;border:2px solid #ffffff22;background:#1a0630;color:#fff;font-size:17px;font-weight:800;outline:none}
+.inp:focus{border-color:var(--amarillo)}
+.inp.cod{text-transform:uppercase;letter-spacing:8px;text-align:center;font-family:'Lilita One';font-size:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 20px;border-radius:14px;font-weight:900;font-size:17px;color:#fff;
+  box-shadow:0 5px 0 #0007;transition:transform .08s, box-shadow .08s, filter .2s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0007}
+.btn:disabled{filter:grayscale(.8) brightness(.7);cursor:not-allowed}
+.btn.full{width:100%;margin-top:16px}
+.b-rosa{background:var(--rosa)} .b-am{background:var(--amarillo);color:#3a1d00} .b-verde{background:var(--verde)}
+.b-tur{background:var(--turquesa);color:#00263a} .b-nar{background:var(--naranja)} .b-mor{background:var(--morado)} .b-gris{background:#ffffff22}
+.b-rojo{background:var(--rojo)}
+.btn.sm{padding:8px 12px;font-size:14px;border-radius:10px;box-shadow:0 3px 0 #0007}
+.reglas{margin-top:22px;color:var(--suave);font-size:15px;line-height:1.55}
+.reglas b{color:#fff}
+
+/* ---------- Cartas ---------- */
+.carta{--c:var(--rosa);position:relative;aspect-ratio:5/7;background:var(--crema);border-radius:9%/6.5%;
+  border:3px solid var(--c);box-shadow:0 3px 0 #0004;overflow:hidden;display:flex;flex-direction:column;color:#2a1405;user-select:none}
+.carta .num{position:absolute;top:4%;left:7%;font-family:'Lilita One';font-size:clamp(9px,1.1em,22px);color:var(--c);line-height:1}
+.carta .ilu{flex:1;display:flex;align-items:center;justify-content:center;font-size:2.3em;line-height:1;margin:14% 8% 0;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c) 22%,transparent) 0,transparent 70%)}
+.carta .nom{background:var(--c);color:#fff;font-family:'Lilita One';text-align:center;font-size:.62em;padding:5% 2% 6%;line-height:1.05;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bandera{display:flex;width:70%;height:46%;border-radius:4px;overflow:hidden;box-shadow:0 2px 0 #0003;position:relative}
+.bandera i{flex:1}.bandera i:nth-child(1){background:#006847}.bandera i:nth-child(2){background:#fff;display:flex;align-items:center;justify-content:center;font-size:.45em;font-style:normal}.bandera i:nth-child(3){background:#ce1126}
+
+/* ---------- Sala ---------- */
+#sala{padding:0 0 40px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;max-width:1400px;margin:0 auto}
+.top h1{font-size:30px;color:var(--amarillo);text-shadow:2px 2px 0 var(--rosa)}
+.top .sname{font-weight:900;color:var(--suave);font-size:16px}
+.chip-cod{background:#fff;color:var(--fondo);font-family:'Lilita One';font-size:20px;letter-spacing:4px;padding:4px 12px;border-radius:10px}
+.top .sp{flex:1}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;max-width:1400px;margin:0 auto;padding:6px 16px}
+.layout>*{min-width:0}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:20px;padding:16px;border:2px solid #ffffff12;margin-bottom:18px}
+.panel h3{font-size:21px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+
+/* Carta en turno */
+.mesa{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:600px){.mesa{grid-template-columns:auto minmax(0,1fr);gap:12px}}
+.actual-wrap{position:relative;width:clamp(130px,22vw,210px);perspective:900px}
+.actual{font-size:clamp(34px,6.3vw,62px);width:100%}
+.actual.vacia{background:repeating-linear-gradient(45deg,var(--rosa) 0 12px,#c2006a 12px 24px);border-color:#fff;display:flex;align-items:center;justify-content:center}
+.actual.vacia::after{content:'¡Lotería!';font-family:'Lilita One';color:#fff;font-size:.42em;text-shadow:2px 2px 0 #0005;transform:rotate(-12deg)}
+.flip{animation:flip .55s cubic-bezier(.3,1.4,.5,1)}
+@keyframes flip{0%{transform:rotateY(90deg) scale(.8)}100%{transform:rotateY(0) scale(1)}}
+.anillo{position:absolute;top:-12px;right:-12px;width:46px;height:46px;border-radius:50%;background:var(--fondo);display:flex;align-items:center;justify-content:center;
+  font-family:'Lilita One';font-size:17px;box-shadow:0 3px 8px #0007;z-index:3}
+.anillo svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.info-carta .verso{font-size:clamp(16px,2.2vw,22px);font-weight:800;font-style:italic;color:#ffe9a8;line-height:1.3;min-height:2.6em}
+.info-carta .cuenta{margin-top:10px;font-weight:900;color:var(--suave)}
+.barra{height:10px;border-radius:6px;background:#ffffff1a;overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;background:linear-gradient(90deg,var(--amarillo),var(--rosa));transition:width .4s}
+.estado{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:20px;font-weight:900;font-size:14px}
+.e-corr{background:var(--verde)} .e-pausa{background:var(--naranja)} .e-fin{background:var(--morado)} .e-esp{background:#ffffff22}
+.modos-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mchip{background:#ffffff14;border:2px solid #ffffff22;border-radius:20px;padding:4px 10px;font-weight:900;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.mchip b{color:var(--amarillo)}
+.historial{display:flex;gap:6px;margin-top:14px;overflow-x:auto;padding-bottom:4px}
+.historial .carta{width:46px;flex:0 0 46px;font-size:15px;opacity:.9}
+.historial .carta .nom{font-size:.5em}
+.ctl-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* Tablas */
+.tablas{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+@media(max-width:420px){.tablas{grid-template-columns:1fr}}
+.tabla{background:linear-gradient(160deg,#ffd36b,#ffb000);border-radius:18px;padding:10px;box-shadow:0 6px 0 #a86a00,0 10px 24px #0006;position:relative;color:#3a1d00}
+.tabla.gano{animation:brilla 1s ease-in-out infinite alternate}
+@keyframes brilla{from{box-shadow:0 6px 0 #a86a00,0 0 10px var(--amarillo)}to{box-shadow:0 6px 0 #a86a00,0 0 40px 10px var(--amarillo)}}
+.tabla-head{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-family:'Lilita One';font-size:19px}
+.tabla-head .sp{flex:1}
+.tabla-head button{background:#3a1d0022;color:#3a1d00;border-radius:8px;padding:4px 9px;font-weight:900;font-size:13px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:clamp(14px,3.4vw,19px)}
+.tabla .carta{cursor:pointer;transition:transform .12s}
+.tabla .carta:active{transform:scale(.94)}
+.tabla .carta.salio::before{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px #ffffffcc;pointer-events:none}
+.tabla .carta .nom{font-size:.55em}
+.frijol{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.frijol i{width:42%;aspect-ratio:1.35;background:radial-gradient(ellipse at 35% 30%,#a0522d,#5a2a12 60%,#3a1a0a);border-radius:50%;
+  box-shadow:0 3px 3px #0007, inset -3px -3px 4px #0005;transform:rotate(-25deg);animation:cae .3s cubic-bezier(.3,1.6,.5,1)}
+.frijol i::after{content:'';display:block;width:30%;height:14%;margin:30% 0 0 34%;background:#f5e6c8;border-radius:50%;opacity:.85}
+@keyframes cae{from{transform:rotate(-25deg) scale(2.2) translateY(-30px);opacity:0}to{transform:rotate(-25deg) scale(1);opacity:1}}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.btn-loteria{width:100%;margin-top:10px;font-family:'Lilita One';font-size:26px;letter-spacing:1px;padding:10px;background:var(--rosa);color:#fff;border-radius:14px;
+  box-shadow:0 5px 0 #8a004b;text-shadow:2px 2px 0 #0004}
+.btn-loteria:active{transform:translateY(4px);box-shadow:0 1px 0 #8a004b}
+.btn-loteria:disabled{background:#b9862a;box-shadow:0 5px 0 #8a5a00;color:#fff9;cursor:not-allowed}
+.agregar{border:3px dashed #ffffff44;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;
+  color:var(--suave);font-weight:900;font-size:17px;background:#ffffff08;cursor:pointer;transition:background .2s}
+.agregar:hover{background:#ffffff14}.agregar .mas{font-size:54px;line-height:1;font-family:'Lilita One';color:var(--amarillo)}
+.agregar.off{cursor:not-allowed;opacity:.6}
+
+/* Marcador */
+.jug{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;margin-bottom:6px;background:#ffffff0c}
+.jug.yo{background:#ffc30022;border:2px solid #ffc30066}
+.jug .pos{font-family:'Lilita One';width:28px;text-align:center;font-size:20px}
+.jug .nm{flex:1;font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jug .nm small{display:block;color:var(--suave);font-weight:800;font-size:12px}
+.jug .pts{font-family:'Lilita One';font-size:22px;color:var(--amarillo)}
+.badge{background:var(--rosa);color:#fff;font-size:11px;padding:2px 7px;border-radius:10px;margin-left:4px;vertical-align:2px}
+
+/* Panel anfitrión */
+.modos{display:grid;gap:8px}
+.modo{display:flex;align-items:center;gap:10px;background:#ffffff0c;border-radius:12px;padding:8px 10px;border:2px solid transparent;cursor:pointer}
+.modo.on{border-color:var(--verde);background:#00a86b22}
+.modo input[type=checkbox]{width:20px;height:20px;accent-color:var(--verde)}
+.modo .mn{flex:1;font-weight:900;line-height:1.15}.modo .mn small{display:block;color:var(--suave);font-size:12px}
+.modo .pp{width:70px;padding:6px;border-radius:8px;border:2px solid #ffffff22;background:#1a0630;color:var(--amarillo);font-weight:900;text-align:right;font-size:15px}
+.fig{display:grid;grid-template-columns:repeat(4,7px);gap:2px}
+.fig i{width:7px;height:7px;border-radius:2px;background:#ffffff22}.fig i.f{background:var(--amarillo)}
+.rango{display:flex;align-items:center;gap:10px;margin-top:6px}
+.rango input{flex:1;accent-color:var(--rosa)}
+.rango b{font-family:'Lilita One';font-size:22px;color:var(--amarillo);min-width:56px;text-align:right}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--suave);margin-top:8px;cursor:pointer;font-size:14px}
+.toggle input{width:18px;height:18px;accent-color:var(--rosa)}
+.nota{font-size:13px;color:var(--suave);margin-top:8px;line-height:1.4}
+
+/* Control (todas las cartas) */
+.control{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px;font-size:15px;margin-top:10px}
+.control .carta{opacity:.28;filter:grayscale(1)}
+.control .carta.salio{opacity:1;filter:none}
+.control .carta .nom{font-size:.5em}
+
+/* Overlay ganador */
+.overlay{position:fixed;inset:0;background:#120322dd;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)}
+.gana{background:var(--panel);border-radius:26px;padding:26px 22px;max-width:520px;width:100%;text-align:center;border:4px solid var(--amarillo);animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+.gana h2{font-size:clamp(46px,12vw,72px);color:var(--amarillo);text-shadow:4px 4px 0 var(--rosa);transform:rotate(-3deg)}
+.gana .ganador{background:#ffffff10;border-radius:14px;padding:12px;margin-top:12px;font-weight:900;font-size:20px}
+.gana .ganador small{display:block;color:var(--suave);font-size:14px}
+.gana .ganador b{color:var(--amarillo);font-family:'Lilita One';font-size:26px}
+.mini-tabla{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:220px;margin:10px auto 0;font-size:11px}
+.mini-tabla .carta{opacity:.35}.mini-tabla .carta.win{opacity:1;outline:3px solid var(--amarillo);outline-offset:-1px}
+.mini-tabla .carta .nom{font-size:.5em}
+#flota{position:fixed;top:0;left:0;right:0;z-index:40;background:#1f0838f2;backdrop-filter:blur(6px);display:flex;align-items:center;gap:12px;padding:8px 14px;
+  box-shadow:0 6px 20px #0008;border-bottom:3px solid var(--amarillo);transform:translateY(-110%);transition:transform .25s}
+#flota.ver{transform:none}
+#flota .carta{width:46px;font-size:17px;flex:0 0 46px}#flota .carta .nom{font-size:.48em}
+#flota .fn{flex:1;min-width:0}#flota .fn b{font-family:'Lilita One';font-size:22px;color:var(--amarillo);display:block;line-height:1.1}
+#flota .fn small{color:var(--suave);font-weight:800}
+#flota .ft{font-family:'Lilita One';font-size:26px;color:#fff;min-width:34px;text-align:center}
+#confeti{position:fixed;inset:0;pointer-events:none;z-index:60}
+
+/* Toast */
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,460px)}
+.toast{background:#fff;color:var(--fondo);font-weight:900;padding:12px 18px;border-radius:14px;box-shadow:0 8px 24px #0008;animation:sube .3s;text-align:center}
+.toast.err{background:var(--rojo);color:#fff}.toast.ok{background:var(--verde);color:#fff}
+@keyframes sube{from{transform:translateY(20px);opacity:0}}
+.cargando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--fondo);z-index:80;font-family:'Lilita One';font-size:28px;color:var(--amarillo)}
+.esperando{text-align:center;padding:10px;color:var(--suave);font-weight:900}
+</style>
+</head>
+<body>
+
+<div class="picado" id="picado"></div>
+
+<!-- ================= INICIO ================= -->
+<section id="inicio">
+  <div class="logo">
+    <h1>¡Lotería!</h1>
+    <p>La clásica, para jugar en grupo desde el celular o la compu</p>
+  </div>
+  <div class="muestras" id="muestras"></div>
+  <div class="dos">
+    <div class="caja c1">
+      <h2>🎴 Crear sala</h2>
+      <label>Nombre de la sala</label>
+      <input class="inp" id="cSala" placeholder="Ej. Lotería de la familia" maxlength="40">
+      <label>Tu nombre</label>
+      <input class="inp" id="cNombre" placeholder="Ej. Roger" maxlength="20">
+      <label>Máximo de tablas por jugador</label>
+      <select class="inp" id="cMax"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+      <button class="btn b-rosa full" id="btnCrear">Crear sala y llevar la mano 🎉</button>
+    </div>
+    <div class="caja c2">
+      <h2>🙌 Unirme a una sala</h2>
+      <label>Código de la sala</label>
+      <input class="inp cod" id="uCod" placeholder="ABCD" maxlength="4">
+      <label>Tu nombre</label>
+      <input class="inp" id="uNombre" placeholder="Ej. Ana" maxlength="20">
+      <button class="btn b-tur full" id="btnUnir">Entrar a jugar 🫘</button>
+      <p class="nota">Si ya habías entrado antes, usa el mismo nombre y recuperas tus tablas y tus puntos.</p>
+    </div>
+  </div>
+  <div class="reglas caja" style="margin-top:18px">
+    <h2 style="color:var(--verde);font-size:24px;margin-bottom:8px">¿Cómo se juega?</h2>
+    <b>1.</b> Quien crea la sala <b>lleva la mano</b>: elige cómo se gana cada partida, cuántos puntos vale cada figura y cada cuántos segundos sale una carta.<br>
+    <b>2.</b> Cada jugador recibe una tabla y puede pedir más entre partidas. <b>No hay dos tablas iguales</b> en la sala.<br>
+    <b>3.</b> Las cartas corren solas. Cuando salga una carta que tengas, <b>tócala para ponerle su frijolito</b>.<br>
+    <b>4.</b> Cuando completes la figura, grita <b>¡LOTERÍA!</b> con el botón. El juego revisa tu tabla y te suma los puntos. Entre más difícil la figura, más puntos.
+  </div>
+</section>
+
+<!-- ================= SALA ================= -->
+<section id="sala" class="hidden">
+  <div class="top">
+    <h1>¡Lotería!</h1>
+    <span class="sname" id="sNombre"></span>
+    <span class="chip-cod" id="sCod"></span>
+    <span class="sp"></span>
+    <button class="btn sm b-verde" id="btnWa">WhatsApp</button>
+    <button class="btn sm b-tur" id="btnCopiar">📋 Copiar invitación</button>
+    <button class="btn sm b-gris" id="btnSalir">Salir</button>
+  </div>
+  <div class="layout">
+    <main>
+      <div class="panel">
+        <div class="mesa">
+          <div class="actual-wrap">
+            <div class="anillo hidden" id="anillo"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="20" fill="none" stroke="#ffffff22" stroke-width="5"/><circle id="anilloC" cx="23" cy="23" r="20" fill="none" stroke="#ffc300" stroke-width="5" stroke-linecap="round" stroke-dasharray="125.7" stroke-dashoffset="0"/></svg><span id="anilloT"></span></div>
+            <div id="actual"></div>
+          </div>
+          <div class="info-carta">
+            <div class="verso" id="verso">Esperando a que empiece la partida…</div>
+            <div class="cuenta" id="cuenta"></div>
+            <div class="barra"><i id="barra" style="width:0"></i></div>
+            <span class="estado e-esp" id="estado">Sin partida</span>
+            <div class="modos-chips" id="modosChips"></div>
+            <label class="toggle"><input type="checkbox" id="tVoz"> 🔊 Cantar las cartas en voz alta</label>
+            <label class="toggle"><input type="checkbox" id="tVerso"> Decir también el verso</label>
+          </div>
+        </div>
+        <div class="historial" id="historial"></div>
+      </div>
+
+      <div class="panel" style="background:transparent;border:none;padding:0">
+        <h3 style="padding:0 4px">🫘 Mis tablas <span class="nota" id="notaTablas" style="margin:0 0 0 6px"></span></h3>
+        <div class="tablas" id="tablas"></div>
+      </div>
+
+      <div class="panel">
+        <h3>🃏 Cartas que han salido <button class="btn sm b-gris" id="btnControl" style="margin-left:auto">Mostrar</button></h3>
+        <div class="control hidden" id="control"></div>
+      </div>
+    </main>
+
+    <aside>
+      <div class="panel" id="panelHost">
+        <h3>🎩 Tú llevas la mano</h3>
+        <div id="hostConfig">
+          <div class="nota" style="margin:0 0 8px">¿Cómo se gana esta partida? Elige una o varias figuras y sus puntos. Si alguien completa varias, se le paga la de más puntos.</div>
+          <div class="modos" id="modos"></div>
+        </div>
+        <label>Segundos entre carta y carta</label>
+        <div class="rango"><input type="range" id="intervalo" min="2" max="20" value="5"><b id="intervaloV">5 s</b></div>
+        <div class="ctl-row" id="ctlEspera">
+          <button class="btn b-rosa full" id="btnIniciar" style="margin-top:6px">¡Empezar partida! 🎴</button>
+        </div>
+        <div class="ctl-row hidden" id="ctlJuego">
+          <button class="btn sm b-nar" id="btnPausa">⏸ Pausar</button>
+          <button class="btn sm b-tur" id="btnSig">⏭ Siguiente carta</button>
+          <button class="btn sm b-rojo" id="btnTerminar">⏹ Terminar partida</button>
+        </div>
+        <p class="nota">Deja esta pantalla abierta mientras corren las cartas: tu dispositivo es el que las va sacando.</p>
+        <button class="btn sm b-gris" id="btnReiniciar" style="margin-top:10px">↺ Reiniciar puntos de todos</button>
+      </div>
+
+      <div class="panel">
+        <h3>🏆 Marcador</h3>
+        <div id="marcador"></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div id="flota"><div id="flotaC"></div><div class="fn"><b id="flotaN"></b><small id="flotaS"></small></div><div class="ft" id="flotaT"></div></div>
+<div id="overlay" class="overlay hidden"></div>
+<canvas id="confeti"></canvas>
+<div id="toasts"></div>
+<div class="cargando hidden" id="cargando">Barajando…</div>
+
+<script>
+/* ================= CONFIGURACIÓN ================= */
+const SUPABASE_URL = 'https://gufkyfoddckpjkochkbe.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_fR-VKLibZoJlvf6gWcaBpw_O3Fo-0GL';
+
+/* ================= LAS 54 CARTAS ================= */
+const C = [null,
+ ['El Gallo','🐓','#e63946','El que le cantó a San Pedro no le volverá a cantar'],
+ ['El Diablito','😈','#d00000','Pórtate bien, cuatito, si no te lleva el coloradito'],
+ ['La Dama','💃','#c9184a','Puliendo el paso, por toda la calle real'],
+ ['El Catrín','🎩','#3a0ca3','Don Ferruco en la alameda, su bastón quería tirar'],
+ ['El Paraguas','☂️','#7209b7','Para el sol y para el agua'],
+ ['La Sirena','🧜‍♀️','#0096c7','Con los cantos de sirena, no te vayas a marear'],
+ ['La Escalera','🪜','#bc6c25','Súbeme paso a pasito, no quieras pegar brinquitos'],
+ ['La Botella','🍾','#2d6a4f','La herramienta del borracho'],
+ ['El Barril','🛢️','#9c6644','Tanto bebió el albañil, que quedó como barril'],
+ ['El Árbol','🌳','#2b9348','El que a buen árbol se arrima, buena sombra le cobija'],
+ ['El Melón','🍈','#80b918','Me lo das o me lo quitas'],
+ ['El Valiente','🗡️','#9d0208','¿Por qué le corres, cobarde, trayendo tan buen puñal?'],
+ ['El Gorrito','👒','#f72585','Ponle su gorrito al nene, no se nos vaya a resfriar'],
+ ['La Muerte','⚰️','#495057','La muerte tilica y flaca'],
+ ['La Pera','🍐','#90a955','El que espera, desespera'],
+ ['La Bandera','#BANDERA','#006847','Verde, blanco y colorado, la bandera del soldado'],
+ ['El Bandolón','🪕','#bb3e03','Tocando su bandolón, está el mariachi Simón'],
+ ['El Violoncello','🎻','#99582a','Creciendo se fue hasta el cielo, y como no fue violín, tuvo que ser violoncello'],
+ ['La Garza','🦩','#ff5d8f','Al otro lado del río tengo mi banco de arena, donde se sienta mi chata pico de garza morena'],
+ ['El Pájaro','🐦','#00b4d8','Tú me traes a puros brincos, como pájaro en la rama'],
+ ['La Mano','✋','#e76f51','La mano de un criminal'],
+ ['La Bota','👢','#7f4f24','Una bota igual que la otra'],
+ ['La Luna','🌙','#3d348b','El farol de los enamorados'],
+ ['El Cotorro','🦜','#38b000','Cotorro, cotorro, saca la pata y empiézame a platicar'],
+ ['El Borracho','🥴','#f48c06','¡Qué borracho tan necio, ya no lo puedo aguantar!'],
+ ['El Negrito','🕺','#6a040f','El que se comió el azúcar'],
+ ['El Corazón','❤️','#d90429','No me extrañes, corazón, que regreso en el camión'],
+ ['La Sandía','🍉','#ef233c','La barriga que Juan tenía era empacho de sandía'],
+ ['El Tambor','🥁','#e85d04','No te arrugues, cuero viejo, que te quiero pa\' tambor'],
+ ['El Camarón','🦐','#ff7b00','Camarón que se duerme, se lo lleva la corriente'],
+ ['Las Jaras','🏹','#8338ec','Las jaras del indio Adán, donde pegan dan'],
+ ['El Músico','🎺','#ffb703','El músico trompas de hule ya no me quiere tocar'],
+ ['La Araña','🕷️','#343a40','Atarántamela a palos, no me la dejes llegar'],
+ ['El Soldado','💂','#1d3557','Uno, dos y tres, el soldado p\'al cuartel'],
+ ['La Estrella','⭐','#ffaa00','La guía de los marineros'],
+ ['El Cazo','🍲','#a44a3f','El caso que te hago es poco'],
+ ['El Mundo','🌎','#0077b6','Este mundo es una bola, y nosotros un bolón'],
+ ['El Apache','🪶','#b5651d','¡Ah, Chihuahua! Cuánto apache con pantalón y huarache'],
+ ['El Nopal','🌵','#55a630','Al nopal lo van a ver nomás cuando tiene tunas'],
+ ['El Alacrán','🦂','#9a031e','El que con la cola pica, le dan una paliza'],
+ ['La Rosa','🌹','#e5383b','Rosita, Rosaura, ven que te quiero ahora'],
+ ['La Calavera','💀','#5a189a','Al pasar por el panteón, me encontré un calaverón'],
+ ['La Campana','🔔','#e9c46a','Tú con la campana y yo con tu hermana'],
+ ['El Cantarito','🏺','#c1440e','Tanto va el cántaro al agua, que se quiebra y te moja las enaguas'],
+ ['El Venado','🦌','#a0522d','Saltando va buscando, pero no ve nada'],
+ ['El Sol','☀️','#fb8500','La cobija de los pobres'],
+ ['La Corona','👑','#d4a017','El sombrero de los reyes'],
+ ['La Chalupa','🛶','#00a6a6','Rema que rema Lupita, sentada en su chalupita'],
+ ['El Pino','🌲','#1b4332','Fresco y oloroso, en todo tiempo hermoso'],
+ ['El Pescado','🐟','#0081a7','El que por la boca muere, aunque mudo fuera'],
+ ['La Palma','🌴','#40916c','Palmero, sube a la palma y bájame un coco real'],
+ ['La Maceta','🪴','#606c38','El que nace pa\' maceta no sale del corredor'],
+ ['El Arpa','🎼','#7b2cbf','Arpa vieja de mi suegra, ya no sirves pa\' tocar'],
+ ['La Rana','🐸','#2a9d8f','Al ver a la verde rana, ¡qué brinco pegó tu hermana!'],
+];
+
+const MODOS = [
+  {k:'linea',    n:'Línea',          d:'Horizontal o vertical', pts:100, pos:[0,1,2,3]},
+  {k:'diagonal', n:'Diagonal',       d:'De esquina a esquina',  pts:150, pos:[0,5,10,15]},
+  {k:'esquinas', n:'4 esquinas',     d:'Las cuatro puntas',     pts:150, pos:[0,3,12,15]},
+  {k:'centro',   n:'Cuadro central', d:'Las 4 del centro',      pts:150, pos:[5,6,9,10]},
+  {k:'cuadrito', n:'Cuadrito',       d:'Cualquier 2×2',         pts:200, pos:[0,1,4,5]},
+  {k:'marco',    n:'Marco',          d:'Toda la orilla',        pts:250, pos:[0,1,2,3,4,7,8,11,12,13,14,15]},
+  {k:'llena',    n:'Carta llena',    d:'Las 16 cartas',         pts:300, pos:[...Array(16).keys()]},
+];
+const FIGURAS = (()=>{ // para resaltar la figura ganadora
+  const f={linea:[],diagonal:[[0,5,10,15],[3,6,9,12]],esquinas:[[0,3,12,15]],centro:[[5,6,9,10]],cuadrito:[],marco:[[0,1,2,3,4,7,8,11,12,13,14,15]],llena:[[...Array(16).keys()]]};
+  for(let r=0;r<4;r++){f.linea.push([0,1,2,3].map(c=>r*4+c));f.linea.push([0,1,2,3].map(c=>c*4+r));}
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){const a=r*4+c;f.cuadrito.push([a,a+1,a+4,a+5]);}
+  return f;})();
+const nombreModo = k => (MODOS.find(m=>m.k===k)||{n:k}).n;
+
+/* ================= UTILIDADES ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sb;
+try { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e){ console.error(e); }
+async function rpc(fn,args){ const {data,error}=await sb.rpc(fn,args); if(error) throw new Error(limpiaErr(error.message)); return data; }
+function limpiaErr(m){ return (m||'Error').replace(/^.*?ERROR:\s*/,''); }
+function toast(msg,tipo){ const d=document.createElement('div'); d.className='toast '+(tipo||''); d.textContent=msg; $('toasts').appendChild(d); setTimeout(()=>d.remove(),3500); }
+function cartaHTML(n,extra='',attrs='',dentro=''){
+  const c=C[n]; if(!c) return '';
+  const ilu = c[1]==='#BANDERA' ? '<div class="bandera"><i></i><i>🦅</i><i></i></div>' : c[1];
+  return `<div class="carta ${extra}" style="--c:${c[2]}" ${attrs}><span class="num">${n}</span><div class="ilu">${ilu}</div><div class="nom">${c[0]}</div>${dentro}</div>`;
+}
+function figHTML(pos){ return '<div class="fig">'+[...Array(16).keys()].map(i=>`<i class="${pos.includes(i)?'f':''}"></i>`).join('')+'</div>'; }
+const LS = { get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}} };
+
+$('picado').innerHTML = '<span></span>'.repeat(40);
+$('muestras').innerHTML = [1,6,23,42,46].map(n=>cartaHTML(n)).join('');
+
+/* ================= ESTADO ================= */
+const S = { cod:null, me:null, sala:null, jugadores:[], tablas:[], partida:null,
+  idxVisto:null, idxAt:Date.now(), hostTimer:null, canal:null, poll:null, ganVistos:{}, falsa:{}, wake:null };
+const marcasKey = () => 'lot_marcas_'+(S.partida?S.partida.id:'x');
+let MARCAS = {};
+
+/* ================= INICIO ================= */
+const qs = new URLSearchParams(location.search);
+if(qs.get('sala')) $('uCod').value = qs.get('sala').toUpperCase();
+(function autoEntrar(){
+  const cod = (qs.get('sala')||LS.get('lot_ultima',null)||'').toUpperCase();
+  const yo = cod && LS.get('lot_id_'+cod,null);
+  if(yo && yo.jugador_id){ entrarSala(cod, yo.jugador_id); }
+})();
+$('cNombre').value = LS.get('lot_nombre','');
+$('uNombre').value = LS.get('lot_nombre','');
+
+$('btnCrear').onclick = async()=>{
+  const nom=$('cNombre').value.trim(); if(!nom) return toast('Escribe tu nombre','err');
+  $('btnCrear').disabled=true;
+  try{ const r=await rpc('loteria_crear_sala',{p_nombre_sala:$('cSala').value.trim(),p_nombre:nom,p_max_tablas:+$('cMax').value});
+       LS.set('lot_nombre',nom); LS.set('lot_id_'+r.codigo,{jugador_id:r.jugador_id,nombre:nom}); entrarSala(r.codigo,r.jugador_id);
+  }catch(e){ toast('Ups… '+e.message,'err'); } finally{ $('btnCrear').disabled=false; }
+};
+$('btnUnir').onclick = async()=>{
+  const cod=$('uCod').value.trim().toUpperCase(), nom=$('uNombre').value.trim();
+  if(cod.length!==4) return toast('El código tiene 4 letras','err');
+  if(!nom) return toast('Escribe tu nombre','err');
+  $('btnUnir').disabled=true;
+  try{ const r=await rpc('loteria_unirse',{p_codigo:cod,p_nombre:nom});
+       LS.set('lot_nombre',nom); LS.set('lot_id_'+r.codigo,{jugador_id:r.jugador_id,nombre:nom}); entrarSala(r.codigo,r.jugador_id);
+  }catch(e){ toast('Ups… '+e.message,'err'); } finally{ $('btnUnir').disabled=false; }
+};
+$('uCod').addEventListener('keydown',e=>{if(e.key==='Enter')$('uNombre').focus()});
+$('uNombre').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnUnir').click()});
+
+/* ================= SALA ================= */
+async function entrarSala(cod, jugadorId){
+  $('cargando').classList.remove('hidden');
+  S.cod=cod; S.me=jugadorId; LS.set('lot_ultima',cod);
+  history.replaceState(null,'',location.pathname+'?sala='+cod);
+  try{
+    await Promise.all([cargarSala(),cargarJugadores(),cargarTablas(),cargarPartida(true)]);
+    if(!S.jugadores.find(j=>j.id===S.me)){ throw new Error('Ya no estás en esta sala'); }
+  }catch(e){
+    $('cargando').classList.add('hidden'); LS.del('lot_id_'+cod); LS.del('lot_ultima');
+    toast('Ups… '+e.message,'err'); return;
+  }
+  $('inicio').classList.add('hidden'); $('sala').classList.remove('hidden'); $('cargando').classList.add('hidden');
+  const host = soyHost();
+  $('tVoz').checked = LS.get('lot_voz', host); $('tVerso').checked = LS.get('lot_verso', false);
+  const p0=S.partida; if(p0){ S.ganVistos[p0.id]=(p0.ganadores||[]).length; S.ganVistos['a'+p0.id]=1; }
+  pintarConfigHost(); suscribir(); pintarTodo();
+}
+const soyHost = () => S.sala && S.sala.host_id === S.me;
+
+async function q(t, extra){ let r = sb.from(t).select('*').eq('sala',S.cod); if(extra) r=extra(r); const {data,error}=await r; if(error) throw new Error(error.message); return data; }
+async function cargarSala(){ const {data,error}=await sb.from('loteria_salas').select('*').eq('codigo',S.cod).maybeSingle(); if(error) throw new Error(error.message); if(!data) throw new Error('No existe la sala '+S.cod); S.sala=data; }
+async function cargarJugadores(){ S.jugadores = await q('loteria_jugadores', r=>r.order('num')); }
+async function cargarTablas(){ S.tablas = await q('loteria_tablas', r=>r.order('creado')); }
+async function cargarPartida(){
+  const d = await q('loteria_partidas', r=>r.order('id',{ascending:false}).limit(1));
+  const prev = S.partida, p = d[0]||null;
+  S.partida = p;
+  if(p && (!prev || prev.id!==p.id)){ MARCAS = LS.get('lot_marcas_'+p.id,{}); S.idxVisto=null; if(prev) $('overlay').classList.add('hidden'); }
+  if(p && p.estado==='corriendo' && prev && prev.id===p.id && prev.estado!=='corriendo') S.idxAt=Date.now(); // al reanudar, intervalo completo
+  return {prev,p};
+}
+
+function suscribir(){
+  if(S.canal) sb.removeChannel(S.canal);
+  const f='sala=eq.'+S.cod;
+  const deb={}; const later=(k,fn)=>{clearTimeout(deb[k]);deb[k]=setTimeout(fn,120);};
+  S.canal = sb.channel('lot_'+S.cod)
+    .on('postgres_changes',{event:'*',schema:'public',table:'loteria_partidas',filter:f},()=>later('p',refrescarPartida))
+    .on('postgres_changes',{event:'*',schema:'public',table:'loteria_jugadores',filter:f},()=>later('j',async()=>{await cargarJugadores();pintarMarcador();pintarTablas();}))
+    .on('postgres_changes',{event:'*',schema:'public',table:'loteria_tablas',filter:f},()=>later('t',async()=>{await cargarTablas();pintarTablas();pintarMarcador();}))
+    .on('postgres_changes',{event:'*',schema:'public',table:'loteria_salas',filter:'codigo=eq.'+S.cod},()=>later('s',async()=>{await cargarSala();pintarTodo();}))
+    .subscribe();
+  // Red de seguridad por si el tiempo real se corta
+  clearInterval(S.poll);
+  let n=0;
+  S.poll=setInterval(async()=>{ n++; try{ await refrescarPartida(); if(n%5===0){ await Promise.all([cargarJugadores(),cargarTablas()]); pintarMarcador(); pintarTablas(); } }catch(e){} }, 3000);
+}
+async function refrescarPartida(){ try{ const {prev,p}=await cargarPartida(); pintarPartida(); if(!prev||!p||prev.id!==p.id||prev.estado!==p.estado) pintarTablas(); }catch(e){} }
+
+function pintarTodo(){
+  $('sNombre').textContent=S.sala.nombre; $('sCod').textContent=S.cod;
+  $('panelHost').classList.toggle('hidden',!soyHost());
+  pintarPartida(); pintarMarcador(); pintarTablas();
+}
+
+/* ---------- Carta en turno / estado ---------- */
+function partidaActiva(){ return S.partida && ['corriendo','pausa'].includes(S.partida.estado); }
+function cantadas(){ const p=S.partida; return p && p.idx>=0 ? p.baraja.slice(0,p.idx+1) : []; }
+
+function pintarPartida(){
+  const p=S.partida;
+  const host=soyHost(), hostJ=S.jugadores.find(j=>j.id===S.sala.host_id);
+  const idx = p ? p.idx : -1;
+  // carta actual (solo se anima si cambió)
+  if(S.idxVisto!==idx || !$('actual').firstChild){
+    const nueva = S.idxVisto!==null && idx>S.idxVisto;
+    S.idxVisto=idx; S.idxAt=Date.now();
+    if(p && idx>=0){
+      const n=p.baraja[idx];
+      $('actual').innerHTML=cartaHTML(n,'actual'+(nueva?' flip':''));
+      $('verso').textContent='“'+C[n][3]+'”';
+      if(nueva) cantar(n);
+    } else {
+      $('actual').innerHTML='<div class="carta actual vacia"></div>';
+    }
+  }
+  if(!p || idx<0) $('verso').textContent = p && ['corriendo','pausa'].includes(p.estado) ? '¡Corre y se va! 🎴'
+      : 'Esperando a que '+(host?'empieces':(hostJ?hostJ.nombre:'quien lleva la mano')+' empiece')+' la partida…';
+  $('cuenta').textContent = p ? `Partida ${p.num} · Carta ${Math.max(0,idx+1)} de 54` : 'Aún no se ha jugado ninguna partida';
+  $('barra').style.width = p ? ((idx+1)/54*100)+'%' : '0';
+  const est={corriendo:['¡Corriendo!','e-corr'],pausa:['En pausa','e-pausa'],terminada:['Partida terminada','e-fin'],agotada:['Se acabó la baraja','e-pausa']};
+  const e = p ? est[p.estado] : ['Sin partida','e-esp'];
+  $('estado').textContent=e[0]; $('estado').className='estado '+e[1];
+  $('modosChips').innerHTML = p ? p.modos.map(m=>`<span class="mchip">${figHTML((MODOS.find(x=>x.k===m.k)||{pos:[]}).pos)} ${nombreModo(m.k)} <b>${m.pts}</b></span>`).join('') : '';
+  // historial (últimas 8, la más reciente primero)
+  const h=cantadas().slice(-9,-1).reverse();
+  $('historial').innerHTML=h.map(n=>cartaHTML(n)).join('');
+  if(!$('control').classList.contains('hidden')) pintarControl();
+  // controles del anfitrión
+  if(host){
+    const act=partidaActiva()||(p&&p.estado==='agotada');
+    $('ctlEspera').classList.toggle('hidden',!!act); $('ctlJuego').classList.toggle('hidden',!act);
+    $('hostConfig').classList.toggle('hidden',!!act);
+    $('btnPausa').textContent = p&&p.estado==='pausa' ? '▶ Reanudar' : '⏸ Pausar';
+    $('btnPausa').disabled = !(p&&['corriendo','pausa'].includes(p.estado));
+    $('btnSig').disabled = !(p&&['corriendo','pausa'].includes(p.estado));
+    if(p && document.activeElement!==$('intervalo')){ $('intervalo').value=p.intervalo; $('intervaloV').textContent=p.intervalo+' s'; }
+  }
+  // botones LOTERÍA y agregar
+  pintarBotonesTabla();
+  // ganadores
+  if(p && p.ganadores && p.ganadores.length){
+    const vistos=S.ganVistos[p.id]||0;
+    if(p.ganadores.length>vistos){ S.ganVistos[p.id]=p.ganadores.length; mostrarGanadores(p, vistos===0); }
+  }
+  if(p && p.estado==='agotada' && !S.ganVistos['a'+p.id]){ S.ganVistos['a'+p.id]=1; toast('Se acabó la baraja. Todavía puedes cantar ¡Lotería! si completaste la figura.'); }
+  programarHost();
+  despertador();
+}
+
+/* ---------- Anfitrión: corre las cartas ---------- */
+function programarHost(){
+  clearTimeout(S.hostTimer);
+  const p=S.partida;
+  if(!soyHost()||!p||p.estado!=='corriendo') return;
+  const espera=(p.idx<0?3000:p.intervalo*1000)-(Date.now()-S.idxAt);
+  const pid=p.id, idx=p.idx;
+  S.hostTimer=setTimeout(async()=>{
+    try{ await rpc('loteria_avanzar',{p_partida:pid,p_host:S.me,p_idx:idx}); await refrescarPartida(); }
+    catch(e){ toast(e.message,'err'); setTimeout(programarHost,2000); }
+  }, Math.max(0,espera));
+}
+async function despertador(){ // evita que la pantalla del anfitrión se apague
+  const quiere = soyHost() && partidaActiva();
+  try{
+    if(quiere && !S.wake && navigator.wakeLock){ S.wake=await navigator.wakeLock.request('screen'); S.wake.addEventListener('release',()=>S.wake=null); }
+    if(!quiere && S.wake){ S.wake.release(); S.wake=null; }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && S.cod){ S.wake=null; refrescarPartida(); } });
+
+/* Anillo de cuenta regresiva */
+(function anillo(){
+  const p=S.partida, a=$('anillo');
+  if(p && (p.estado==='corriendo'||p.estado==='pausa') && S.cod){
+    a.classList.remove('hidden');
+    const total=(p.idx<0?3:p.intervalo)*1000;
+    const rest = p.estado==='pausa' ? total : Math.max(0,total-(Date.now()-S.idxAt));
+    $('anilloC').style.strokeDashoffset = (125.7*(1-rest/total)).toFixed(1);
+    $('anilloT').textContent = p.estado==='pausa' ? '⏸' : Math.ceil(rest/1000);
+  } else a.classList.add('hidden');
+  const fl=$('flota'), activa=p&&S.cod&&p.idx>=0&&['corriendo','pausa','agotada'].includes(p.estado);
+  const fuera=$('actual').getBoundingClientRect().bottom<0;
+  fl.classList.toggle('ver',!!(activa&&fuera));
+  if(activa){ const n=p.baraja[p.idx]; if(fl.dataset.n!=n){ fl.dataset.n=n; $('flotaC').innerHTML=cartaHTML(n); $('flotaN').textContent=C[n][0]; }
+    $('flotaS').textContent='Carta '+(p.idx+1)+' de 54'; $('flotaT').textContent=$('anilloT').textContent; }
+  requestAnimationFrame(anillo);
+})();
+
+/* ---------- Voz ---------- */
+let VOZ=null;
+function elegirVoz(){ const vs=speechSynthesis.getVoices(); VOZ = vs.find(v=>/es[-_]MX/i.test(v.lang)) || vs.find(v=>/^es/i.test(v.lang)) || null; }
+if('speechSynthesis' in window){ elegirVoz(); speechSynthesis.onvoiceschanged=elegirVoz; }
+function cantar(n){
+  if(!$('tVoz').checked || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const txt = ($('tVerso').checked ? C[n][3]+'. ' : '') + C[n][0];
+  const u=new SpeechSynthesisUtterance(txt); u.lang='es-MX'; if(VOZ) u.voice=VOZ; u.rate=1.05;
+  speechSynthesis.speak(u);
+}
+$('tVoz').onchange=()=>{ LS.set('lot_voz',$('tVoz').checked); if($('tVoz').checked){ const u=new SpeechSynthesisUtterance('¡Corre y se va!'); u.lang='es-MX'; if(VOZ)u.voice=VOZ; speechSynthesis.speak(u);} };
+$('tVerso').onchange=()=>LS.set('lot_verso',$('tVerso').checked);
+
+/* ---------- Mis tablas ---------- */
+function misTablas(){ return S.tablas.filter(t=>t.jugador===S.me); }
+function pintarTablas(){
+  const mias=misTablas(), max=S.sala.max_tablas, salieron=new Set(cantadas());
+  const p=S.partida;
+  const ganadoras = p&&p.ganadores ? p.ganadores.map(g=>g.tabla) : [];
+  let html = mias.map((t,i)=>{
+    const m=MARCAS[t.id]||[];
+    return `<div class="tabla ${ganadoras.includes(t.id)?'gano':''}" data-t="${t.id}">
+      <div class="tabla-head">🎴 Tabla ${i+1}<span class="sp"></span>${mias.length>1?`<button data-quitar="${t.id}" class="quitar">Quitar</button>`:''}</div>
+      <div class="grid4">${t.cartas.map((n,pos)=>cartaHTML(n,salieron.has(n)?'salio':'',`data-pos="${pos}" data-n="${n}"`,m.includes(pos)?'<div class="frijol"><i></i></div>':'')).join('')}</div>
+      <button class="btn-loteria" data-lot="${t.id}">¡LOTERÍA!</button>
+    </div>`;}).join('');
+  if(mias.length<max) html+=`<div class="agregar" id="btnAgregar"><span class="mas">+</span>Agregar otra tabla<small style="font-weight:800">(${mias.length} de ${max})</small></div>`;
+  $('tablas').innerHTML=html;
+  $('notaTablas').textContent = partidaActiva() ? 'Toca una carta cuando la canten para ponerle frijolito' : 'Puedes agregar o quitar tablas antes de que empiece la partida';
+  pintarBotonesTabla();
+}
+function pintarBotonesTabla(){
+  const act = S.partida && ['corriendo','pausa','agotada'].includes(S.partida.estado);
+  const yaGane = S.partida && (S.partida.ganadores||[]).some(g=>g.jugador===S.me);
+  document.querySelectorAll('[data-lot]').forEach(b=>{ b.disabled = !act || yaGane || (S.falsa[b.dataset.lot]>Date.now()); });
+  document.querySelectorAll('.quitar').forEach(b=>b.classList.toggle('hidden',!!partidaActiva()));
+  const ag=$('btnAgregar'); if(ag) ag.classList.toggle('off',!!partidaActiva());
+  const salieron=new Set(cantadas());
+  document.querySelectorAll('.tabla .carta').forEach(c=>c.classList.toggle('salio',salieron.has(+c.dataset.n)));
+}
+$('tablas').addEventListener('click',async e=>{
+  const carta=e.target.closest('.tabla .carta');
+  if(carta){
+    const tId=carta.closest('.tabla').dataset.t, pos=+carta.dataset.pos, n=+carta.dataset.n;
+    if(!S.partida || !['corriendo','pausa','agotada'].includes(S.partida.estado)){ carta.classList.add('shake'); setTimeout(()=>carta.classList.remove('shake'),400); return toast('Espera a que empiece la partida'); }
+    const m=MARCAS[tId]||(MARCAS[tId]=[]);
+    const i=m.indexOf(pos);
+    if(i>=0){ m.splice(i,1); carta.querySelector('.frijol')?.remove(); }
+    else{
+      if(!cantadas().includes(n)){ carta.classList.add('shake'); setTimeout(()=>carta.classList.remove('shake'),400); return toast('¡Ojo! '+C[n][0]+' todavía no sale'); }
+      m.push(pos); carta.insertAdjacentHTML('beforeend','<div class="frijol"><i></i></div>');
+    }
+    LS.set(marcasKey(),MARCAS); return;
+  }
+  const lot=e.target.closest('[data-lot]');
+  if(lot){
+    lot.disabled=true;
+    try{
+      const r=await rpc('loteria_cantar',{p_partida:S.partida.id,p_tabla:lot.dataset.lot,p_marcadas:MARCAS[lot.dataset.lot]||[]});
+      if(r.ok){ toast(`¡Lotería! +${r.pts} puntos por ${nombreModo(r.modo)}`,'ok'); await refrescarPartida(); }
+      else{ toast(r.msg,'err'); lot.closest('.tabla').classList.add('shake'); setTimeout(()=>lot.closest('.tabla')?.classList.remove('shake'),400);
+            S.falsa[lot.dataset.lot]=Date.now()+3000; setTimeout(pintarBotonesTabla,3100); }
+    }catch(err){ toast(err.message,'err'); }
+    pintarBotonesTabla(); return;
+  }
+  const q=e.target.closest('[data-quitar]');
+  if(q){ try{ await rpc('loteria_quitar_tabla',{p_tabla:q.dataset.quitar,p_jugador:S.me}); await cargarTablas(); pintarTablas(); pintarMarcador(); }catch(err){ toast(err.message,'err'); } return; }
+  if(e.target.closest('#btnAgregar')){
+    if(partidaActiva()) return toast('Espera a que termine la partida para agregar tablas');
+    try{ await rpc('loteria_nueva_tabla',{p_jugador:S.me}); await cargarTablas(); pintarTablas(); pintarMarcador(); toast('¡Tabla nueva! Ninguna otra es igual 🎴','ok'); }catch(err){ toast(err.message,'err'); }
+  }
+});
+
+/* ---------- Marcador ---------- */
+function pintarMarcador(){
+  const cuenta={}; S.tablas.forEach(t=>cuenta[t.jugador]=(cuenta[t.jugador]||0)+1);
+  const js=[...S.jugadores].sort((a,b)=>b.puntos-a.puntos||a.num-b.num);
+  const med=['🥇','🥈','🥉'];
+  $('marcador').innerHTML = js.map((j,i)=>`<div class="jug ${j.id===S.me?'yo':''}">
+    <span class="pos">${j.puntos>0&&i<3?med[i]:'#'+j.num}</span>
+    <span class="nm">${esc(j.nombre)}${j.id===S.sala.host_id?'<span class="badge">la mano</span>':''}<small>${cuenta[j.id]||0} tabla${(cuenta[j.id]||0)===1?'':'s'} · ${j.ganadas} ganada${j.ganadas===1?'':'s'}</small></span>
+    <span class="pts">${j.puntos}</span></div>`).join('') || '<div class="esperando">Nadie todavía</div>';
+}
+
+/* ---------- Todas las cartas ---------- */
+$('btnControl').onclick=()=>{ const c=$('control'); c.classList.toggle('hidden'); $('btnControl').textContent=c.classList.contains('hidden')?'Mostrar':'Ocultar'; if(!c.classList.contains('hidden')) pintarControl(); };
+function pintarControl(){ const s=new Set(cantadas()); $('control').innerHTML=[...Array(54).keys()].map(i=>cartaHTML(i+1,s.has(i+1)?'salio':'')).join(''); }
+
+/* ---------- Panel del anfitrión ---------- */
+let CFG = LS.get('lot_cfg', null) || { on:{linea:true,llena:true}, pts:Object.fromEntries(MODOS.map(m=>[m.k,m.pts])), intervalo:5 };
+function pintarConfigHost(){
+  $('modos').innerHTML = MODOS.map(m=>`<label class="modo ${CFG.on[m.k]?'on':''}" data-k="${m.k}">
+    <input type="checkbox" ${CFG.on[m.k]?'checked':''}> ${figHTML(m.pos)}
+    <span class="mn">${m.n}<small>${m.d}</small></span>
+    <input class="pp" type="number" min="10" step="10" value="${CFG.pts[m.k]??m.pts}"> </label>`).join('');
+  if(!partidaActiva()){ $('intervalo').value=CFG.intervalo; $('intervaloV').textContent=CFG.intervalo+' s'; }
+}
+$('modos').addEventListener('change',e=>{
+  const row=e.target.closest('.modo'), k=row.dataset.k;
+  if(e.target.type==='checkbox'){ CFG.on[k]=e.target.checked; row.classList.toggle('on',e.target.checked); }
+  else CFG.pts[k]=Math.max(10,parseInt(e.target.value)||10);
+  LS.set('lot_cfg',CFG);
+});
+$('intervalo').oninput=()=>{ $('intervaloV').textContent=$('intervalo').value+' s'; };
+$('intervalo').onchange=async()=>{
+  const v=+$('intervalo').value; CFG.intervalo=v; LS.set('lot_cfg',CFG);
+  if(S.partida && partidaActiva()){ try{ await rpc('loteria_control',{p_partida:S.partida.id,p_host:S.me,p_accion:'intervalo',p_intervalo:v}); await refrescarPartida(); toast('Ahora sale una carta cada '+v+' s'); }catch(e){toast(e.message,'err')} }
+};
+$('btnIniciar').onclick=async()=>{
+  const modos=MODOS.filter(m=>CFG.on[m.k]).map(m=>({k:m.k,pts:CFG.pts[m.k]??m.pts}));
+  if(!modos.length) return toast('Elige al menos una forma de ganar','err');
+  $('btnIniciar').disabled=true;
+  try{ await rpc('loteria_iniciar',{p_codigo:S.cod,p_host:S.me,p_modos:modos,p_intervalo:+$('intervalo').value}); $('overlay').classList.add('hidden'); await refrescarPartida(); pintarTablas(); }
+  catch(e){ toast(e.message,'err'); } finally{ $('btnIniciar').disabled=false; }
+};
+async function control(accion){ try{ await rpc('loteria_control',{p_partida:S.partida.id,p_host:S.me,p_accion:accion,p_intervalo:null}); await refrescarPartida(); pintarTablas(); }catch(e){ toast(e.message,'err'); } }
+$('btnPausa').onclick=()=>control(S.partida.estado==='pausa'?'reanudar':'pausa');
+$('btnTerminar').onclick=()=>{ if(confirmar('¿Terminar la partida sin ganador?')) control('terminar'); };
+$('btnSig').onclick=async()=>{ try{ await rpc('loteria_avanzar',{p_partida:S.partida.id,p_host:S.me,p_idx:S.partida.idx}); await refrescarPartida(); }catch(e){toast(e.message,'err')} };
+$('btnReiniciar').onclick=async()=>{ if(!confirmar('¿Poner en cero los puntos de todos?')) return; try{ await rpc('loteria_reiniciar_puntos',{p_codigo:S.cod,p_host:S.me}); await cargarJugadores(); pintarMarcador(); toast('Marcador en ceros'); }catch(e){toast(e.message,'err')} };
+let _conf={}; function confirmar(msg){ const t=Date.now(); if(_conf[msg]&&t-_conf[msg]<4000){ _conf[msg]=0; return true; } _conf[msg]=t; toast(msg+' Vuelve a tocar el botón para confirmar.'); return false; }
+
+/* ---------- Ganadores ---------- */
+function mostrarGanadores(p, primera){
+  const g=p.ganadores;
+  const html = g.map(w=>{
+    const t=S.tablas.find(x=>x.id===w.tabla);
+    let mini='';
+    if(t){
+      const s=new Set(p.baraja.slice(0,p.idx+1));
+      const fig=(FIGURAS[w.modo]||[]).find(f=>f.every(i=>s.has(t.cartas[i])))||[];
+      mini='<div class="mini-tabla">'+t.cartas.map((n,i)=>cartaHTML(n,fig.includes(i)?'win':'')).join('')+'</div>';
+    }
+    return `<div class="ganador">${w.jugador===S.me?'🎉 ¡Tú! ':''}${esc(w.nombre)}<small>${nombreModo(w.modo)}</small><b>+${w.pts} pts</b>${mini}</div>`;
+  }).join('');
+  $('overlay').innerHTML=`<div class="gana"><h2>¡Lotería!</h2>${html}
+    ${soyHost()?'<p class="nota">Cuando estén listos, elige las figuras y empieza otra partida.</p>':'<p class="nota">Espera a que quien lleva la mano empiece la siguiente partida. Mientras, puedes agregar o cambiar tablas.</p>'}
+    <button class="btn b-am full" onclick="document.getElementById('overlay').classList.add('hidden')">¡Órale! 👌</button></div>`;
+  $('overlay').classList.remove('hidden');
+  confeti();
+  if($('tVoz').checked && 'speechSynthesis' in window){ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance('¡Lotería! Ganó '+g.map(x=>x.nombre).join(' y ')); u.lang='es-MX'; if(VOZ)u.voice=VOZ; speechSynthesis.speak(u); }
+  pintarTablas();
+}
+
+/* ---------- Confeti ---------- */
+function confeti(){
+  const cv=$('confeti'), ctx=cv.getContext('2d'); cv.width=innerWidth; cv.height=innerHeight;
+  const cols=['#e4007c','#ffc300','#00a86b','#00b4d8','#ff6b00','#7b2cbf'];
+  const ps=[...Array(180)].map(()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.6,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:Math.random()*6.28,vr:(Math.random()-.5)*.3,w:6+Math.random()*8,h:4+Math.random()*6,c:cols[Math.random()*6|0]}));
+  const t0=performance.now();
+  (function f(t){ ctx.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});
+    if(t-t0<4500) requestAnimationFrame(f); else ctx.clearRect(0,0,cv.width,cv.height); })(t0);
+}
+
+/* ---------- Invitación ---------- */
+const linkInv=()=>location.origin+location.pathname+'?sala='+S.cod;
+$('btnCopiar').onclick=async()=>{ try{ await navigator.clipboard.writeText(linkInv()); toast('Enlace copiado 📋','ok'); }catch(e){ prompt('Copia este enlace:',linkInv()); } };
+$('btnWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('¡Vente a jugar Lotería! 🎴 Sala '+S.cod+': '+linkInv()),'_blank');
+$('btnSalir').onclick=()=>{ clearInterval(S.poll); clearTimeout(S.hostTimer); if(S.canal) sb.removeChannel(S.canal); LS.del('lot_ultima'); location.href=location.pathname; };
+</script>
+</body>
+</html>
